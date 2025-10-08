@@ -1,0 +1,253 @@
+syntax = "proto3";
+
+package chat.shared;
+
+// ===================== Envelope =====================
+enum EnvelopeType {
+  ENVELOPE_UNKNOWN = 0;
+  CHAT = 1;
+  CHAT_STREAM = 2; 
+  CALL = 3;
+  REACTION = 4;
+  CONVERSATION = 5;
+  BACKGROUND = 6;
+  ERROR = 7;
+}
+
+message EnvelopeError {
+  int32 error_code = 1;
+  string message = 2;
+}
+
+message Envelope {
+  string request_id = 1;  
+  string request_token = 2;                 // UUID envelope/message
+  string sender_id = 3;
+  string device_id = 4;
+  string recipient_id = 5;
+  EnvelopeType type = 19;
+
+  oneof payload {
+    Message chat = 20;
+    MessageStream stream = 21;
+    Call call = 22;
+    Reaction reaction = 23;
+    Conversation conversation = 24;
+    Background background = 25;
+    EnvelopeError error = 26;
+  }
+  int64 created_at = 50;
+  int64 updated_at = 51;
+
+  map<string, string> metadata = 99;
+}
+
+// ===================== Chat / Message =====================
+enum MessageType {
+  MESSAGE_UNKNOWN = 0;
+  TEXT = 1;
+  E2EE = 2;
+}
+
+enum MessageStatus {
+  STATUS_UNKNOWN = 0;
+  SENDING = 1;
+  SENT = 2;
+  READ = 4;
+  REVOKED = 5;
+}
+
+message Envelope {
+  string request_id = 1;  
+  string request_token = 2;                 // UUID envelope/message
+  string sender_id = 3;
+  string device_id = 4;
+  string recipient_id = 5;
+  EnvelopeType type = 19;
+  
+  oneof body {
+    TextBody text_body = 20;
+    E2EEBody e2ee_body = 21;
+  }
+
+  MessageStatus status = 30;
+  map<string, string> metadata = 99;
+}
+
+message TextBody {
+  string text = 1;
+  repeated Attachment attachments = 2;
+}
+
+message E2EEBody {
+  bytes ciphertext = 1;
+  string algorithm = 2;
+  string key_id = 3;
+  repeated Attachment attachments = 4;
+}
+
+// ===================== Message Stream =====================
+enum StreamEventType {
+  STREAM_UNKNOWN = 0;
+  START = 1;    // Bắt đầu stream (mở message mới)
+  CHUNK = 2;    // Gửi 1 phần text
+  END = 3;      // Kết thúc stream
+  ERROR = 4;    // Có lỗi trong quá trình stream
+  CANCEL = 5;   // Hủy giữa chừng
+}
+
+message MessageStream {
+  string stream_id = 1;          // ID duy nhất cho chuỗi stream
+  string conversation_id = 2;    // Thuộc về cuộc trò chuyện nào
+  StreamEventType event = 4;     // START / CHUNK / END
+  int32 index = 5;               // Số thứ tự của chunk (0, 1, 2, ...)
+  string text_chunk = 6;         // Nội dung text từng phần
+  bool is_final = 7;             // true khi là chunk cuối
+  map<string, string> metadata = 99; // Có thể chứa model, temperature, etc.
+}
+// ===================== Call 1-1 multi-device =====================
+enum CallType {
+  CALL_UNKNOWN = 0;
+  INIT = 1;
+  OFFER = 2;
+  ANSWER = 3;
+  CANDIDATE = 4;
+  END = 5;
+  CONTROL = 6;
+}
+
+message Call {
+  CallType type = 1;
+  string call_id = 2;
+
+  oneof payload {
+    string sdp = 10;
+    string candidate = 11;
+    CallControl control = 12;
+  }
+
+  int64 started_at = 20;
+  int64 ended_at = 21;
+  map<string,string> metadata = 99;
+}
+
+message CallControl {
+  bool mute = 1;
+  bool hold = 2;
+  string reason = 3;
+  string switch_to_device_id = 4;
+}
+
+// ===================== Conversation =====================
+enum ConversationAction {
+  CONV_UNKNOWN = 0;
+  CREATE = 1;
+  UPDATE = 2;
+  ADD_MEMBER = 3;
+  REMOVE_MEMBER = 4;
+  LEAVE = 5;
+  DELETE = 6;
+  RENAMED = 7;
+}
+
+message Conversation {
+  string conversation_id = 1;
+  string name = 2;
+  string avatar = 3;
+  
+  repeated string member_ids = 4;
+  ConversationAction action = 10;
+  map<string, string> metadata = 99;
+}
+
+// ===================== Reaction =====================
+message Reaction {
+  string target_id = 1;
+  string emoji = 2;
+  bool remove = 3;
+  map<string, string> metadata = 99;
+}
+
+// ===================== Background =====================
+enum BackgroundType {
+  BACKGROUND_UNKNOWN = 0;
+  USER_JOIN = 1;
+  USER_LEAVE = 2;
+  PINNED = 3;
+  UNPINNED = 4;
+  TYPING_START = 10;
+  TYPING_STOP = 11;
+  REVOKE = 12;
+  CONNECT = 20;
+  DISCONNECT = 21;
+  PING = 99;
+  PONG = 100; 
+}
+
+message Background {
+  BackgroundType type = 1;
+
+  oneof body {
+    UserJoin join = 10;
+    UserLeave leave = 11;
+    Pinned pinned = 13;
+    Unpinned unpinned = 14;
+    TypingStart typing_start = 15;
+    TypingStop typing_stop = 16;
+    Revoke revoke = 17;
+    Connect connect = 18;
+    Disconnect disconnect = 19;
+    Ping ping = 22;
+    Pong pong = 21;
+  }
+
+  map<string, string> metadata = 99;
+}
+
+// Chi tiết Background
+message UserJoin { string conversation_id = 2; map<string,string> metadata = 99; }
+message UserLeave { string conversation_id = 2; }
+message Pinned { string message_id = 1;  string conversation_id = 2; map<string,string> metadata = 99; }
+message Unpinned { string message_id = 1; string conversation_id = 2; map<string,string> metadata = 99; }
+message TypingStart {string conversation_id = 1; map<string,string> metadata = 99; } 
+message TypingStop {string conversation_id = 1; map<string,string> metadata = 99; }
+message Revoke { string message_id = 1;  string conversation_id = 2; map<string,string> metadata = 99; }
+message Connect {map<string,string> metadata = 99; }
+message Disconnect { map<string,string> metadata = 99; }
+message Ping {map<string,string> metadata = 99; }
+message Pong {map<string,string> metadata = 99; }
+
+// ===================== Attachments =====================
+enum AttachmentType {
+  ATTACHMENT_UNKNOWN = 0;
+  PHOTO = 1;
+  VIDEO = 2;
+  AUDIO = 3;
+  FILE = 4;
+  STICKER = 5;
+  LOCATION = 6;
+  CONTACT = 7;
+}
+
+message Attachment {
+  AttachmentType attachment_type = 1;
+  oneof kind {
+    AttachmentPhoto photo = 10;
+    AttachmentVideo video = 11;
+    AttachmentAudio audio = 12;
+    AttachmentFile file = 13;
+    AttachmentSticker sticker = 14;
+    AttachmentLocation location = 15;
+    AttachmentContact contact = 16;
+  }
+  map<string, string> metadata = 99;
+}
+
+message AttachmentPhoto { string file_id = 1; int32 width = 2; int32 height = 3; int64 size_bytes = 4; string mime_type = 5; string thumbnail_id = 6; map<string,string> metadata = 99; }
+message AttachmentVideo { string file_id = 1; int32 width = 2; int32 height = 3; int32 duration_seconds = 4; int64 size_bytes = 5; string mime_type = 6; string thumbnail_id = 7; map<string,string> metadata = 99; }
+message AttachmentAudio { string file_id = 1; int32 duration_seconds = 2; int64 size_bytes = 3; string mime_type = 4; map<string,string> metadata = 99; }
+message AttachmentFile { string file_id = 1; string filename = 2; int64 size_bytes = 3; string mime_type = 4; map<string,string> metadata = 99; }
+message AttachmentSticker { string sticker_id = 1; map<string,string> metadata = 99;}
+message AttachmentLocation { double latitude = 1; double longitude = 2; string name = 3; string address = 4; map<string,string> metadata = 99; }
+message AttachmentContact { string name = 1;  string phone_number = 2; string email = 3; string avatar_file_id = 4; map<string,string> metadata = 99; }
+message AttachmentLink { string url = 1; string title = 2; string description = 3; string thumbnail_id = 4; map<string,string> metadata = 99; }
