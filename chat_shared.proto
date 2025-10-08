@@ -21,7 +21,7 @@ message EnvelopeError {
 
 message Envelope {
   string request_id = 1;  
-  string request_token = 2;                 // UUID envelope/message
+  string request_token = 2;                
   string sender_id = 3;
   string device_id = 4;
   string recipient_id = 5;
@@ -57,13 +57,11 @@ enum MessageStatus {
   REVOKED = 5;
 }
 
-message Envelope {
-  string request_id = 1;  
-  string request_token = 2;                 // UUID envelope/message
-  string sender_id = 3;
-  string device_id = 4;
-  string recipient_id = 5;
-  EnvelopeType type = 19;
+message Message {
+  string message_id = 2; 
+  string conversation_id = 3;
+  string reply_to_id = 5;
+  MessageType type = 10;
   
   oneof body {
     TextBody text_body = 20;
@@ -154,7 +152,6 @@ message Conversation {
   string conversation_id = 1;
   string name = 2;
   string avatar = 3;
-  
   repeated string member_ids = 4;
   ConversationAction action = 10;
   map<string, string> metadata = 99;
@@ -227,6 +224,7 @@ enum AttachmentType {
   STICKER = 5;
   LOCATION = 6;
   CONTACT = 7;
+  LINK = 8;
 }
 
 message Attachment {
@@ -239,6 +237,7 @@ message Attachment {
     AttachmentSticker sticker = 14;
     AttachmentLocation location = 15;
     AttachmentContact contact = 16;
+    AttachmentLink link = 17;
   }
   map<string, string> metadata = 99;
 }
